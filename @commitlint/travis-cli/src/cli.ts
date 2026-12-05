@@ -1,5 +1,7 @@
 import { SpawnOptions } from "node:child_process";
 
+import { randomUUID } from "node:crypto";
+
 import { createRequire } from "node:module";
 
 import { x } from "tinyexec";
@@ -77,8 +79,7 @@ async function git(args: string[], nodeOptions: SpawnOptions = {}) {
 }
 
 async function fetch({ name, url }: { name: string; url: string }, remotes: string[]) {
-	const remote = `commitlint-${name}`;
-	await removeRemote(remote, { stdio: ["pipe", "pipe", "pipe"] });
+	const remote = `commitlint-${name}-${randomUUID()}`;
 	await git(["remote", "add", remote, url]);
 	remotes.push(remote);
 	await git(["fetch", remote, "--quiet"]);
