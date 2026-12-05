@@ -80,15 +80,15 @@ test("should call git with expected args (test might fail locally)", async () =>
 		env: validBaseEnv,
 	});
 
-	const invocations = getInvocations(result.stdout);
+	const invocations = normalizeRemoteNames(getInvocations(result.stdout));
 
 	expect(invocations).toEqual([
 		["git", "stash", "-k", "-u", "--quiet"],
-		["git", "remote", "add", "commitlint-base", "https://github.com/TRAVIS_REPO_SLUG.git"],
-		["git", "fetch", "commitlint-base", "--quiet"],
+		["git", "remote", "add", "commitlint-base-<uuid>", "https://github.com/TRAVIS_REPO_SLUG.git"],
+		["git", "fetch", "commitlint-base-<uuid>", "--quiet"],
 		["git", "stash", "pop", "--quiet"],
 		["commitlint"],
-		["git", "remote", "remove", "commitlint-base"],
+		["git", "remote", "remove", "commitlint-base-<uuid>"],
 	]);
 });
 
@@ -104,24 +104,24 @@ test("should call git with expected args on pull_request (test might fail locall
 		cwd,
 		env: { ...validBaseEnv, TRAVIS_EVENT_TYPE: "pull_request" },
 	});
-	const invocations = getInvocations(result.stdout);
+	const invocations = normalizeRemoteNames(getInvocations(result.stdout));
 
 	expect(invocations).toEqual([
 		["git", "stash", "-k", "-u", "--quiet"],
-		["git", "remote", "add", "commitlint-base", "https://github.com/TRAVIS_REPO_SLUG.git"],
-		["git", "fetch", "commitlint-base", "--quiet"],
+		["git", "remote", "add", "commitlint-base-<uuid>", "https://github.com/TRAVIS_REPO_SLUG.git"],
+		["git", "fetch", "commitlint-base-<uuid>", "--quiet"],
 		[
 			"git",
 			"remote",
 			"add",
-			"commitlint-source",
+			"commitlint-source-<uuid>",
 			"https://github.com/TRAVIS_PULL_REQUEST_SLUG.git",
 		],
-		["git", "fetch", "commitlint-source", "--quiet"],
+		["git", "fetch", "commitlint-source-<uuid>", "--quiet"],
 		["git", "stash", "pop", "--quiet"],
 		["commitlint", "--from", "TRAVIS_COMMIT_A", "--to", "TRAVIS_COMMIT_B"],
-		["git", "remote", "remove", "commitlint-base"],
-		["git", "remote", "remove", "commitlint-source"],
+		["git", "remote", "remove", "commitlint-base-<uuid>"],
+		["git", "remote", "remove", "commitlint-source-<uuid>"],
 	]);
 });
 
@@ -140,20 +140,20 @@ test("should call git with extra expected args on pull_request (test might fail 
 		},
 		["--config", "./config/commitlint.config.js"],
 	);
-	const invocations = getInvocations(result.stdout);
+	const invocations = normalizeRemoteNames(getInvocations(result.stdout));
 
 	expect(invocations).toEqual([
 		["git", "stash", "-k", "-u", "--quiet"],
-		["git", "remote", "add", "commitlint-base", "https://github.com/TRAVIS_REPO_SLUG.git"],
-		["git", "fetch", "commitlint-base", "--quiet"],
+		["git", "remote", "add", "commitlint-base-<uuid>", "https://github.com/TRAVIS_REPO_SLUG.git"],
+		["git", "fetch", "commitlint-base-<uuid>", "--quiet"],
 		[
 			"git",
 			"remote",
 			"add",
-			"commitlint-source",
+			"commitlint-source-<uuid>",
 			"https://github.com/TRAVIS_PULL_REQUEST_SLUG.git",
 		],
-		["git", "fetch", "commitlint-source", "--quiet"],
+		["git", "fetch", "commitlint-source-<uuid>", "--quiet"],
 		["git", "stash", "pop", "--quiet"],
 		[
 			"commitlint",
@@ -164,10 +164,21 @@ test("should call git with extra expected args on pull_request (test might fail 
 			"--config",
 			"./config/commitlint.config.js",
 		],
-		["git", "remote", "remove", "commitlint-base"],
-		["git", "remote", "remove", "commitlint-source"],
+		["git", "remote", "remove", "commitlint-base-<uuid>"],
+		["git", "remote", "remove", "commitlint-source-<uuid>"],
 	]);
 });
+
+function normalizeRemoteNames(invocations: string[][]): string[][] {
+	return invocations.map((invocation) =>
+		invocation.map((fragment) =>
+			fragment.replace(
+				/^commitlint-(base|source)-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/,
+				"commitlint-$1-<uuid>",
+			),
+		),
+	);
+}
 
 function getInvocations(stdout: string): string[][] {
 	const matches = stdout.match(/[^[\]]+/g);
